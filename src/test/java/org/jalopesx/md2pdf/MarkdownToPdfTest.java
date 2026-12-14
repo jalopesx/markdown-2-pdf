@@ -25,7 +25,7 @@ public class MarkdownToPdfTest {
         Files.writeString(docs.resolve("drafts/skip.md"), "# Skip\n", StandardCharsets.UTF_8);
         Path out = temp.getRoot().toPath().resolve("out");
 
-        int count = new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), out.toString(), "--exclude", "drafts", "--footer-text", "Confidential" })).run();
+        int count = new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), out.toString(), "--exclude", "drafts", "--footer-disclaimer", "Confidential" })).run();
 
         assertEquals(1, count);
         Path pdf = out.resolve("manual/guide-pt-PT.pdf");
@@ -50,21 +50,37 @@ public class MarkdownToPdfTest {
     }
 
     @Test
-    public void htmlHasCoverAndFooterText() {
-        ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out", "--footer-text", "Rights <reserved>" });
+    public void defaultsUseBuiltInBrainPlayLogosAndDisclaimer() {
+        ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out" });
+        assertTrue(Files.isRegularFile(options.coverLogo()));
+        assertTrue(Files.isRegularFile(options.headerLogo()));
+        assertTrue(Files.isRegularFile(options.footerLogo()));
+        assertEquals(ConverterOptions.DEFAULT_DISCLAIMER, options.footerDisclaimer());
         String html = new MarkdownToPdf(options).buildHtml("# Title\n\nBody", "doc-pt-PT.md", LocalDate.of(2026, 12, 14));
         assertTrue(html.contains("<html lang=\"pt-PT\">"));
         assertTrue(html.contains("class=\"cover-title\">Title</h1>"));
         assertTrue(html.contains("14 de dezembro de 2026"));
-        assertTrue(html.contains("Rights &lt;reserved&gt;"));
-        assertFalse(html.contains("class=\"page-header\""));
+        assertTrue(html.contains("class=\"page-header\""));
+        assertTrue(html.contains("BrainPlay Solutions"));
     }
 
     @Test
-    public void noCoverOmitsCover() {
-        ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out", "--no-cover" });
+    public void logosAndDisclaimerCanBeReplacedOrRemoved() throws Exception {
+        Path logo = temp.newFile("club.png").toPath();
+        ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out", "--cover-logo", logo.toString(), "--header-logo", "none", "--footer-logo", "none",
+                "--footer-disclaimer", "Rights <reserved>" });
+        assertEquals(logo, options.coverLogo());
         String html = new MarkdownToPdf(options).buildHtml("# Title", "doc.md", LocalDate.of(2026, 12, 14));
-        assertFalse(html.contains("class=\"cover\""));
+        assertFalse(html.contains("class=\"page-header\""));
+        assertTrue(html.contains("Rights &lt;reserved&gt;"));
+        assertFalse(html.contains("BrainPlay"));
+
+        assertEquals(null, ConverterOptions.parse(new String[] { "in", "out", "--footer-disclaimer", "none" }).footerDisclaimer());
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsMissingLogoFile() {
+        ConverterOptions.parse(new String[] { "in", "out", "--cover-logo", "does-not-exist.png" });
     }
 
     @Test(expected = IllegalArgumentException.class)

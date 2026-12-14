@@ -41,7 +41,6 @@ public final class MarkdownToPdf {
     private static final Parser PARSER = Parser.builder(OPTIONS).build();
     private static final HtmlRenderer HTML_RENDERER = HtmlRenderer.builder(OPTIONS).build();
     private static final String DEFAULT_STYLESHEET = readResource("default.css");
-    private static final String COVER_STYLESHEET = readResource("cover.css");
 
     private final ConverterOptions options;
 
@@ -115,19 +114,14 @@ public final class MarkdownToPdf {
         System.out.println("Generated: " + target);
     }
 
-    /** The HTML exported to PDF: cover (logo, title, localized date), optional running header and footer, and the document. */
+    /** The HTML exported to PDF: cover (logo, title, localized date), running header and footer, and the document. Each logo and the disclaimer may be absent. */
     String buildHtml(String source, String sourceFileName, LocalDate generatedOn) {
         String markdown = source.replaceAll("[\\u2010-\\u2015]", "-");
         String content = HTML_RENDERER.render(PARSER.parse(markdown));
         StringBuilder html = new StringBuilder("<!DOCTYPE html><html lang=\"").append(documentLocale(sourceFileName).toLanguageTag())
-                .append("\"><head><meta charset=\"UTF-8\"/><style>").append(DEFAULT_STYLESHEET).append(options.cover() ? COVER_STYLESHEET : "").append("</style>");
-        if (options.stylesheet() != null) {
-            html.append("<style>").append(readFile(options.stylesheet())).append("</style>");
-        }
+                .append("\"><head><meta charset=\"UTF-8\"/><style>").append(DEFAULT_STYLESHEET).append("</style>");
         html.append("</head><body>").append(runningHeader()).append(runningFooter());
-        if (options.cover()) {
-            html.append(cover(extractTitle(markdown, sourceFileName), formatDate(sourceFileName, generatedOn)));
-        }
+        html.append(cover(extractTitle(markdown, sourceFileName), formatDate(sourceFileName, generatedOn)));
         return html.append("<main class=\"document-content\">").append(content).append("</main></body></html>").toString();
     }
 
@@ -139,16 +133,16 @@ public final class MarkdownToPdf {
     }
 
     private String runningFooter() {
-        if (options.footerLogo() == null && options.footerText() == null) {
+        if (options.footerLogo() == null && options.footerDisclaimer() == null) {
             return "";
         }
         StringBuilder footer = new StringBuilder("<div class=\"page-footer\"><div class=\"page-footer-brand\">");
         if (options.footerLogo() != null) {
             footer.append("<img src=\"").append(uri(options.footerLogo())).append("\" alt=\"\"/>");
         }
-        footer.append("</div><div class=\"page-footer-text\">");
-        if (options.footerText() != null) {
-            footer.append(escapeHtml(options.footerText()));
+        footer.append("</div><div class=\"page-footer-disclaimer\">");
+        if (options.footerDisclaimer() != null) {
+            footer.append(escapeHtml(options.footerDisclaimer()));
         }
         return footer.append("</div></div>").toString();
     }
@@ -235,14 +229,6 @@ public final class MarkdownToPdf {
 
     private static String uri(Path path) {
         return escapeHtml(path.toUri().toString());
-    }
-
-    private static String readFile(Path path) {
-        try {
-            return Files.readString(path, StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
     }
 
     private static String readResource(String name) {

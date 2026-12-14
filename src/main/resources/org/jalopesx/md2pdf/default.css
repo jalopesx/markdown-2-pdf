@@ -8,6 +8,11 @@
         content: element(pageFooter);
     }
 }
+@page:first {
+    margin: 18mm;
+    @top-right { content: none; }
+    @bottom-center { content: none; }
+}
 body {
     color: #202733;
     font-family: Helvetica, Arial, sans-serif;
@@ -31,7 +36,7 @@ body {
     padding-top: 1.5mm;
     width: 178mm;
 }
-.page-footer-text {
+.page-footer-disclaimer {
     display: table-cell;
     font-size: 5.8pt;
     font-style: italic;

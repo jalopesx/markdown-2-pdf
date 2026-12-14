@@ -1,6 +1,6 @@
 # markdown-2-pdf
 
-Converts Markdown documents to PDF, one PDF per `.md` file. Each PDF gets a cover page (logo, the document's first `# ` title and the date), and can have a logo in the header and a logo and text in the footer of every other page.
+Converts Markdown documents to PDF, one PDF per `.md` file. Each PDF gets a cover page (logo, the document's first `# ` title and the date), a logo in the header, and a logo and disclaimer in the footer of every other page. The BrainPlay Solutions logos are inside the JAR and used by default.
 
 Markdown support: GitHub-style tables, task lists, strikethrough and autolinks. Images are resolved relative to the Markdown file.
 
@@ -23,18 +23,21 @@ java -jar markdown-2-pdf.jar <input> <output> [options]
 - `<input>` is a Markdown file, or a folder whose `.md` files are converted, subfolders included.
 - `<output>` is the folder for the PDFs. The input's folder structure is kept.
 
-| Option | Effect |
-|---|---|
-| `--header-logo <image>` | Logo at the top right of every page after the cover |
-| `--cover-logo <image>` | Logo on the cover (default: the header logo) |
-| `--footer-logo <image>` | Logo at the bottom left of every page after the cover |
-| `--footer-text <text>` | Text in the footer, such as a confidentiality notice |
-| `--css <file>` | Extra stylesheet, applied after the built-in one |
-| `--exclude <folder>` | Folder name to skip; repeat for more |
-| `--no-cover` | Do not add a cover page |
-| `--clean` | Delete the output folder before writing |
+| Option | Effect | Default |
+|---|---|---|
+| `--cover-logo <logo>` | Logo on the cover page | `brainplaysolutions` |
+| `--header-logo <logo>` | Logo at the top right of the other pages | `brainplaysolutions` |
+| `--footer-logo <logo>` | Logo at the bottom left of the other pages | `brainplaysolutions-image` |
+| `--footer-disclaimer <text>` | Footer text; `none` removes it | BrainPlay Solutions confidentiality notice |
+| `--exclude <folder>` | Folder name to skip; repeat for more | none |
+| `--clean` | Delete the output folder before writing | off |
 
-Without options, the PDFs have a cover with the title and date and no header or footer.
+A `<logo>` is a path to an image file, one of the logos built into the JAR, or `none` to leave that place empty.
+
+Built-in logos:
+
+- `brainplaysolutions`: the BrainPlay Solutions logo with the name
+- `brainplaysolutions-image`: the BrainPlay Solutions symbol only
 
 ### Language of the date
 
@@ -44,8 +47,7 @@ The cover date follows the file-name suffix: `-pt-PT.md` and `-pt.md` give Portu
 
 ```
 java -jar markdown-2-pdf.jar docs build/pdf \
+  --cover-logo docs/logos/product.png \
   --header-logo docs/logos/product.png \
-  --footer-logo docs/logos/company.png \
-  --footer-text "Confidential. All rights reserved." \
   --exclude logos
 ```
