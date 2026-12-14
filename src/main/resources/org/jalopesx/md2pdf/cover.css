@@ -1,0 +1,6 @@
+/* Applied only when the cover page is on: the cover has no header or footer. */
+@page:first {
+    margin: 18mm;
+    @top-right { content: none; }
+    @bottom-center { content: none; }
+}

@@ -1,0 +1,74 @@
+package org.jalopesx.md2pdf;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
+
+public class MarkdownToPdfTest {
+    @Rule
+    public TemporaryFolder temp = new TemporaryFolder();
+
+    @Test
+    public void convertsFolderKeepingStructureAndSkippingExcluded() throws Exception {
+        Path docs = temp.newFolder("docs").toPath();
+        Files.createDirectories(docs.resolve("manual"));
+        Files.createDirectories(docs.resolve("drafts"));
+        Files.writeString(docs.resolve("manual/guide-pt-PT.md"), "# Guia\n\n| a | b |\n|---|---|\n| 1 | 2 |\n", StandardCharsets.UTF_8);
+        Files.writeString(docs.resolve("drafts/skip.md"), "# Skip\n", StandardCharsets.UTF_8);
+        Path out = temp.getRoot().toPath().resolve("out");
+
+        int count = new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), out.toString(), "--exclude", "drafts", "--footer-text", "Confidential" })).run();
+
+        assertEquals(1, count);
+        Path pdf = out.resolve("manual/guide-pt-PT.pdf");
+        assertTrue(Files.isRegularFile(pdf));
+        assertTrue(new String(Files.readAllBytes(pdf), StandardCharsets.ISO_8859_1).startsWith("%PDF"));
+        assertFalse(Files.exists(out.resolve("drafts")));
+    }
+
+    @Test
+    public void cleanOnlyWhenAsked() throws Exception {
+        Path docs = temp.newFolder("in").toPath();
+        Files.writeString(docs.resolve("a.md"), "# A\n", StandardCharsets.UTF_8);
+        Path out = temp.newFolder("result").toPath();
+        Files.writeString(out.resolve("keep.txt"), "x");
+
+        new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), out.toString() })).run();
+        assertTrue(Files.exists(out.resolve("keep.txt")));
+
+        new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), out.toString(), "--clean" })).run();
+        assertFalse(Files.exists(out.resolve("keep.txt")));
+        assertTrue(Files.exists(out.resolve("a.pdf")));
+    }
+
+    @Test
+    public void htmlHasCoverAndFooterText() {
+        ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out", "--footer-text", "Rights <reserved>" });
+        String html = new MarkdownToPdf(options).buildHtml("# Title\n\nBody", "doc-pt-PT.md", LocalDate.of(2026, 12, 14));
+        assertTrue(html.contains("<html lang=\"pt-PT\">"));
+        assertTrue(html.contains("class=\"cover-title\">Title</h1>"));
+        assertTrue(html.contains("14 de dezembro de 2026"));
+        assertTrue(html.contains("Rights &lt;reserved&gt;"));
+        assertFalse(html.contains("class=\"page-header\""));
+    }
+
+    @Test
+    public void noCoverOmitsCover() {
+        ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out", "--no-cover" });
+        String html = new MarkdownToPdf(options).buildHtml("# Title", "doc.md", LocalDate.of(2026, 12, 14));
+        assertFalse(html.contains("class=\"cover\""));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void rejectsUnknownOption() {
+        ConverterOptions.parse(new String[] { "in", "out", "--bogus" });
+    }
+}
