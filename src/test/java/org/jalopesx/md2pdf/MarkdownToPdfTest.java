@@ -3,6 +3,7 @@ package org.jalopesx.md2pdf;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -76,6 +77,39 @@ public class MarkdownToPdfTest {
         assertFalse(html.contains("BrainPlay"));
 
         assertEquals(null, ConverterOptions.parse(new String[] { "in", "out", "--footer-disclaimer", "none" }).footerDisclaimer());
+    }
+
+    @Test
+    public void refusesToCleanInputReachedThroughALink() throws Exception {
+        Path root = temp.newFolder("root").toPath();
+        Path docs = Files.createDirectories(root.resolve("docs"));
+        Files.writeString(docs.resolve("a.md"), "# A\n", StandardCharsets.UTF_8);
+        Path alias = Files.createSymbolicLink(temp.getRoot().toPath().resolve("alias"), root);
+        try {
+            new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), alias.resolve("docs").toString(), "--clean" })).run();
+            fail("Expected the clean to be refused");
+        } catch (IllegalArgumentException expected) {
+            assertTrue(Files.exists(docs.resolve("a.md")));
+        }
+    }
+
+    @Test
+    public void outputEqualToInputWritesNextToSources() throws Exception {
+        Path docs = temp.newFolder("same").toPath();
+        Files.writeString(docs.resolve("a.md"), "# A\n", StandardCharsets.UTF_8);
+        assertEquals(1, new MarkdownToPdf(ConverterOptions.parse(new String[] { docs.toString(), docs.toString() })).run());
+        assertTrue(Files.exists(docs.resolve("a.pdf")));
+    }
+
+    @Test
+    public void cleanAlsoAppliesToSingleFile() throws Exception {
+        Path source = temp.newFile("one.md").toPath();
+        Files.writeString(source, "# One\n", StandardCharsets.UTF_8);
+        Path out = temp.newFolder("single-out").toPath();
+        Files.writeString(out.resolve("stale.pdf"), "x");
+        new MarkdownToPdf(ConverterOptions.parse(new String[] { source.toString(), out.toString(), "--clean" })).run();
+        assertFalse(Files.exists(out.resolve("stale.pdf")));
+        assertTrue(Files.exists(out.resolve("one.pdf")));
     }
 
     @Test(expected = IllegalArgumentException.class)

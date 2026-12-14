@@ -76,26 +76,30 @@ public final class MarkdownToPdf {
     public int run() throws IOException {
         Path input = options.input();
         Path output = options.output();
-        if (Files.isRegularFile(input)) {
-            Files.createDirectories(output);
-            convert(input, output.resolve(pdfName(input.getFileName().toString())));
-            return 1;
-        }
-        if (!Files.isDirectory(input)) {
+        boolean singleFile = Files.isRegularFile(input);
+        if (!singleFile && !Files.isDirectory(input)) {
             throw new IllegalArgumentException("Input does not exist: " + input);
         }
+        Path realInput = input.toRealPath();
+        Path realOutput = realPath(output);
         if (options.clean()) {
-            if (input.startsWith(output)) {
+            if (realInput.startsWith(realOutput)) {
                 throw new IllegalArgumentException("Refusing to clean an output folder that contains the input: " + output);
             }
             cleanDirectory(output);
         }
         Files.createDirectories(output);
+        if (singleFile) {
+            convert(input, output.resolve(pdfName(input.getFileName().toString())));
+            return 1;
+        }
+        // PDFs written inside the input folder are not inputs, but an output equal to the input keeps every source.
+        boolean outputInsideInput = realOutput.startsWith(realInput) && !realOutput.equals(realInput);
         int count = 0;
         List<Path> sources;
         try (Stream<Path> files = Files.walk(input)) {
             sources = files.filter(Files::isRegularFile).filter(file -> file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".md"))
-                    .filter(file -> !file.startsWith(output)).filter(file -> !isExcluded(input.relativize(file))).sorted().toList();
+                    .filter(file -> !outputInsideInput || !file.startsWith(output)).filter(file -> !isExcluded(input.relativize(file))).sorted().toList();
         }
         for (Path source : sources) {
             Path relative = input.relativize(source);
@@ -105,6 +109,18 @@ public final class MarkdownToPdf {
             count++;
         }
         return count;
+    }
+
+    /** The path with links resolved, for the longest part that exists; the rest is appended as written. */
+    private static Path realPath(Path path) throws IOException {
+        Path existing = path;
+        while (existing != null && !Files.exists(existing)) {
+            existing = existing.getParent();
+        }
+        if (existing == null) {
+            return path;
+        }
+        return existing.toRealPath().resolve(existing.relativize(path)).normalize();
     }
 
     private void convert(Path source, Path target) throws IOException {
