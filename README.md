@@ -4,6 +4,8 @@ Converts Markdown documents to PDF, one PDF per `.md` file. Each PDF gets a cove
 
 Markdown support: GitHub-style tables, task lists, strikethrough and autolinks. Images are resolved relative to the Markdown file.
 
+Main headings (`#`) are moved to the next page when fewer than six lines of normal text remain on the current page. Second-level headings (`##`) are moved when fewer than three lines remain.
+
 ## Build
 
 Requires Java 17 or later and Maven 3.9.

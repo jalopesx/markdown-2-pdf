@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -66,6 +68,33 @@ public class MarkdownToPdfTest {
     }
 
     @Test
+    public void headingsRequireTheirMinimumRemainingPageHeight() {
+        String html = new MarkdownToPdf(ConverterOptions.parse(new String[] { "in", "out" })).buildHtml("# First\n\n# Second", "doc.md",
+                LocalDate.of(2026, 12, 14));
+
+        // Six body lines: 6 * 10pt font size * 1.45 line height = 87pt.
+        assertTrue(html.contains("-fs-page-break-min-height: 87pt;"));
+        // Three body lines: 3 * 10pt font size * 1.45 line height = 43.5pt.
+        assertTrue(html.contains("-fs-page-break-min-height: 43.5pt;"));
+    }
+
+    @Test
+    public void movesMainHeadingWhenFewerThanSixLinesRemain() throws Exception {
+        Path source = temp.newFile("pagination.md").toPath();
+        Files.writeString(source, "<div style=\"height: 620pt\">Filler marker</div>\n\n# Chapter marker\n\nChapter body", StandardCharsets.UTF_8);
+        Path out = temp.newFolder("pagination-out").toPath();
+
+        new MarkdownToPdf(ConverterOptions.parse(new String[] { source.toString(), out.toString(), "--cover-logo", "none", "--header-logo", "none", "--footer-logo",
+                "none", "--footer-disclaimer", "none" })).run();
+
+        try (PDDocument pdf = PDDocument.load(out.resolve("pagination.pdf").toFile())) {
+            assertEquals(3, pdf.getNumberOfPages());
+            assertFalse(pageText(pdf, 2).contains("Chapter marker"));
+            assertTrue(pageText(pdf, 3).contains("Chapter marker"));
+        }
+    }
+
+    @Test
     public void logosAndDisclaimerCanBeReplacedOrRemoved() throws Exception {
         Path logo = temp.newFile("club.png").toPath();
         ConverterOptions options = ConverterOptions.parse(new String[] { "in", "out", "--cover-logo", logo.toString(), "--header-logo", "none", "--footer-logo", "none",
@@ -120,5 +149,12 @@ public class MarkdownToPdfTest {
     @Test(expected = IllegalArgumentException.class)
     public void rejectsUnknownOption() {
         ConverterOptions.parse(new String[] { "in", "out", "--bogus" });
+    }
+
+    private static String pageText(PDDocument pdf, int page) throws Exception {
+        PDFTextStripper stripper = new PDFTextStripper();
+        stripper.setStartPage(page);
+        stripper.setEndPage(page);
+        return stripper.getText(pdf);
     }
 }

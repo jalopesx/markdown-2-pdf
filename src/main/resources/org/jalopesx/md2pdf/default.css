@@ -98,8 +98,19 @@ h1, h2, h3, h4 {
 h1::before, h2::before, h3::before, h4::before {
     content: none !important;
 }
-h1 { border-bottom: 2px solid #2c7da0; font-size: 24pt; padding-bottom: 5mm; }
-h2 { border-bottom: 1px solid #b8cbd8; font-size: 17pt; margin-top: 9mm; padding-bottom: 2mm; }
+h1 {
+    -fs-page-break-min-height: 87pt;
+    border-bottom: 2px solid #2c7da0;
+    font-size: 24pt;
+    padding-bottom: 5mm;
+}
+h2 {
+    -fs-page-break-min-height: 43.5pt;
+    border-bottom: 1px solid #b8cbd8;
+    font-size: 17pt;
+    margin-top: 9mm;
+    padding-bottom: 2mm;
+}
 h3 { font-size: 13pt; margin-top: 6mm; }
 h4 { font-size: 11pt; }
 p { orphans: 3; page-break-inside: avoid; widows: 3; }
