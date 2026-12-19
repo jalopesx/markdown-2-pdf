@@ -69,28 +69,35 @@ public class MarkdownToPdfTest {
 
     @Test
     public void headingsRequireTheirMinimumRemainingPageHeight() {
-        String html = new MarkdownToPdf(ConverterOptions.parse(new String[] { "in", "out" })).buildHtml("# First\n\n# Second", "doc.md",
+        String html = new MarkdownToPdf(ConverterOptions.parse(new String[] { "in", "out" })).buildHtml("# First\n\n## Second\n\n### Third", "doc.md",
                 LocalDate.of(2026, 12, 14));
 
-        // Six body lines: 6 * 10pt font size * 1.45 line height = 87pt.
-        assertTrue(html.contains("-fs-page-break-min-height: 87pt;"));
-        // Three body lines: 3 * 10pt font size * 1.45 line height = 43.5pt.
-        assertTrue(html.contains("-fs-page-break-min-height: 43.5pt;"));
+        // Body lines are 10pt * 1.45 = 14.5pt high.
+        assertTrue(html.contains("-fs-page-break-min-height: 174pt;")); // h1: 12 lines
+        assertTrue(html.contains("-fs-page-break-min-height: 116pt;")); // h2: 8 lines
+        assertTrue(html.contains("-fs-page-break-min-height: 58pt;")); // h3: 4 lines
     }
 
     @Test
-    public void movesMainHeadingWhenFewerThanSixLinesRemain() throws Exception {
-        Path source = temp.newFile("pagination.md").toPath();
-        Files.writeString(source, "<div style=\"height: 620pt\">Filler marker</div>\n\n# Chapter marker\n\nChapter body", StandardCharsets.UTF_8);
-        Path out = temp.newFolder("pagination-out").toPath();
+    public void movesHeadingsWhenTheirRequiredLinesDoNotRemain() throws Exception {
+        assertHeadingMoved("heading-1", "#", 620);
+        assertHeadingMoved("heading-2", "##", 600);
+        assertHeadingMoved("heading-3", "###", 640);
+    }
+
+    private void assertHeadingMoved(String name, String markdownHeading, int fillerHeight) throws Exception {
+        Path source = temp.newFile(name + ".md").toPath();
+        Files.writeString(source, "<div style=\"height: " + fillerHeight + "pt\">Filler marker</div>\n\n" + markdownHeading
+                + " Heading marker\n\nHeading body", StandardCharsets.UTF_8);
+        Path out = temp.newFolder(name + "-out").toPath();
 
         new MarkdownToPdf(ConverterOptions.parse(new String[] { source.toString(), out.toString(), "--cover-logo", "none", "--header-logo", "none", "--footer-logo",
                 "none", "--footer-disclaimer", "none" })).run();
 
-        try (PDDocument pdf = PDDocument.load(out.resolve("pagination.pdf").toFile())) {
+        try (PDDocument pdf = PDDocument.load(out.resolve(name + ".pdf").toFile())) {
             assertEquals(3, pdf.getNumberOfPages());
-            assertFalse(pageText(pdf, 2).contains("Chapter marker"));
-            assertTrue(pageText(pdf, 3).contains("Chapter marker"));
+            assertFalse(pageText(pdf, 2).contains("Heading marker"));
+            assertTrue(pageText(pdf, 3).contains("Heading marker"));
         }
     }
 

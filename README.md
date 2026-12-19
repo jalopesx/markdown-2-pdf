@@ -4,7 +4,7 @@ Converts Markdown documents to PDF, one PDF per `.md` file. Each PDF gets a cove
 
 Markdown support: GitHub-style tables, task lists, strikethrough and autolinks. Images are resolved relative to the Markdown file.
 
-Main headings (`#`) are moved to the next page when fewer than six lines of normal text remain on the current page. Second-level headings (`##`) are moved when fewer than three lines remain.
+Headings are moved to the next page when there is too little space left: main headings (`#`) require 12 lines of normal text, second-level headings (`##`) require 8 lines, and third-level headings (`###`) require 4 lines.
 
 ## Build
 
